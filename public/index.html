@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Pedidos &amp; OS — Bordado e Estampa</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- TELA DE LOGIN -->
+  <div id="login-screen" class="login-screen no-print">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-badge">OS</div>
+        <div>
+          <h1>Controle de Pedidos &amp; OS</h1>
+          <p class="muted">Bordado, Estampa, Estoque e Balanço Mensal</p>
+        </div>
+      </div>
+
+      <div id="firebase-setup-warning" class="setup-warning hidden">
+        <strong>Firebase ainda não configurado:</strong> cole suas chaves em
+        <code>public/firebase-config.js</code> antes de entrar.
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="field">
+          <label for="login-user">Login</label>
+          <input type="text" id="login-user" placeholder="Gabriel" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Senha</label>
+          <input type="password" id="login-password" placeholder="Digite sua senha" autocomplete="current-password" required />
+        </div>
+        <div id="login-error" class="login-error hidden"></div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary login-btn">Entrar no Sistema</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell no-print hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">OS</div>
+        <div>
+          <h1>Controle de Pedidos &amp; OS</h1>
+          <p>Bordado, Estampa, Estoque e Balanço Mensal</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="orders">Pedidos (OS)</button>
+        <button class="tab-btn" data-tab="stock">Estoque da Loja</button>
+        <button class="tab-btn" data-tab="report">Balanço Mensal</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="user-badge" class="user-badge"></span>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" title="Sair do sistema">Sair</button>
+        <button id="btn-new-order" class="btn btn-primary">+ Nova Ordem de Serviço</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- ABA PEDIDOS -->
+      <section id="tab-orders" class="tab-panel active">
+        <div class="stats-grid" id="orders-stats"></div>
+
+        <div class="toolbar card">
+          <div class="search-box">
+            <input type="text" id="filter-search" placeholder="Buscar por nº OS, cliente, telefone ou peça..." />
+          </div>
+          <div class="filter-group">
+            <label for="filter-month">Mês:</label>
+            <select id="filter-month">
+              <option value="">Todos os meses</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-phase">Fase:</label>
+            <select id="filter-phase">
+              <option value="Todas">Todas as fases</option>
+              <option value="Pedido confirmado">Pedido confirmado</option>
+              <option value="Fazendo a arte">Fazendo a arte</option>
+              <option value="Em produção">Em produção</option>
+              <option value="Concluído">Concluído</option>
+              <option value="Entregue">Entregue</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div id="orders-empty" class="empty-state hidden">
+            <h3>Nenhuma ordem de serviço encontrada</h3>
+            <p>Clique em <strong>+ Nova Ordem de Serviço</strong> para cadastrar o primeiro pedido.</p>
+          </div>
+          <div class="table-wrap" id="orders-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>OS / Data</th>
+                  <th>Arte / Foto</th>
+                  <th>Cliente</th>
+                  <th>Serviço &amp; Arte</th>
+                  <th>Peças</th>
+                  <th>Pagamento</th>
+                  <th>Fase do Processo</th>
+                  <th class="text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="orders-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA ESTOQUE -->
+      <section id="tab-stock" class="tab-panel">
+        <div class="card">
+          <div class="section-header">
+            <div>
+              <h2>Produtos de Estoque da Loja</h2>
+              <p class="muted">Cadastre as peças vendidas na loja. Ao criar uma OS com peças da loja, o estoque é descontado automaticamente.</p>
+            </div>
+          </div>
+
+          <form id="product-form" class="inline-form">
+            <input type="hidden" id="product-id" />
+            <div class="field grow">
+              <label for="product-name">Nome da peça / produto *</label>
+              <input type="text" id="product-name" placeholder="Ex: Camiseta Algodão Preta M" required />
+            </div>
+            <div class="field">
+              <label for="product-price">Preço de venda (R$)</label>
+              <input type="number" id="product-price" step="0.01" min="0" value="0" required />
+            </div>
+            <div class="field">
+              <label for="product-stock">Qtd em estoque</label>
+              <input type="number" id="product-stock" step="1" value="0" required />
+            </div>
+            <div class="form-actions-inline">
+              <button type="submit" class="btn btn-primary" id="product-submit-btn">Adicionar Produto</button>
+              <button type="button" class="btn btn-ghost hidden" id="product-cancel-btn">Cancelar</button>
+            </div>
+          </form>
+
+          <div class="table-wrap" style="margin-top: 16px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Preço Unitário</th>
+                  <th>Em Estoque</th>
+                  <th class="text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="products-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA BALANÇO MENSAL -->
+      <section id="tab-report" class="tab-panel">
+        <div class="toolbar card">
+          <div class="section-title-inline">
+            <h2>Balanço Mensal</h2>
+            <span class="muted">Produção do mês e vendas de produtos de estoque</span>
+          </div>
+          <div class="filter-group">
+            <label for="report-month">Mês de referência:</label>
+            <select id="report-month"></select>
+            <button id="btn-print-report" class="btn btn-secondary">Imprimir Balanço</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="report-stats"></div>
+
+        <div class="report-grid">
+          <div class="card">
+            <h3>O que foi produzido no mês</h3>
+            <div id="report-production"></div>
+          </div>
+
+          <div class="card">
+            <h3>Produtos de estoque vendidos no mês</h3>
+            <div id="report-stock-sold"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+          <h3>Pedidos do mês selecionado</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>OS</th>
+                  <th>Data</th>
+                  <th>Cliente</th>
+                  <th>Serviço</th>
+                  <th>Peças</th>
+                  <th>Fase</th>
+                  <th>Pagamento</th>
+                  <th class="text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="report-orders-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL DE ORDEM DE SERVIÇO -->
+  <div id="order-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title">Nova Ordem de Serviço</h2>
+          <p class="muted" id="modal-subtitle">Preencha os dados e cole a foto da arte com Ctrl+V</p>
+        </div>
+        <button type="button" class="icon-btn" id="modal-close-btn" title="Fechar">&times;</button>
+      </div>
+
+      <form id="order-form" class="modal-body">
+        <input type="hidden" id="order-id" />
+
+        <div class="modal-columns">
+          <!-- COLUNA ESQUERDA -->
+          <div class="col-main">
+            <div class="form-section">
+              <h3>1. Dados do Cliente</h3>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="client-name">Nome do cliente *</label>
+                  <input type="text" id="client-name" placeholder="Ex: Maria Silva" required />
+                </div>
+                <div class="field">
+                  <label for="client-phone">Telefone / WhatsApp</label>
+                  <input type="text" id="client-phone" placeholder="(95) 99999-9999" />
+                </div>
+              </div>
+              <div class="grid-3">
+                <div class="field">
+                  <label for="order-date">Data do pedido</label>
+                  <input type="date" id="order-date" required />
+                </div>
+                <div class="field">
+                  <label for="due-date">Previsão de entrega</label>
+                  <input type="date" id="due-date" />
+                </div>
+                <div class="field">
+                  <label for="order-phase">Fase do processo</label>
+                  <select id="order-phase">
+                    <option value="Pedido confirmado">Pedido confirmado</option>
+                    <option value="Fazendo a arte">Fazendo a arte</option>
+                    <option value="Em produção">Em produção</option>
+                    <option value="Concluído">Concluído</option>
+                    <option value="Entregue">Entregue</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="client-notes">Observações do pedido / tamanho / cores</label>
+                <textarea id="client-notes" rows="2" placeholder="Ex: Bordado no peito esquerdo, linha dourada..."></textarea>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h3>2. Serviço e Arte</h3>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Tipo de serviço</label>
+                  <div class="segmented">
+                    <label><input type="radio" name="serviceType" value="Bordado" checked /><span>Bordado</span></label>
+                    <label><input type="radio" name="serviceType" value="Estampa" /><span>Estampa</span></label>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="service-price">Valor do serviço (R$)</label>
+                  <input type="number" id="service-price" step="0.01" min="0" value="0" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="service-details">Detalhes do serviço (local, tamanho, posição)</label>
+                <input type="text" id="service-details" placeholder="Ex: Peito esquerdo 9cm + Costas 25cm" />
+              </div>
+
+              <div class="grid-2" style="margin-top: 8px;">
+                <div class="field">
+                  <label>Arte</label>
+                  <div class="segmented">
+                    <label><input type="radio" name="artOrigin" value="cliente" checked /><span>Cliente trouxe</span></label>
+                    <label><input type="radio" name="artOrigin" value="nos" /><span>Nós produzimos</span></label>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="art-price">Quanto ficou a arte (R$)</label>
+                  <input type="number" id="art-price" step="0.01" min="0" value="0" disabled />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="section-row">
+                <h3>3. Peças (Loja ou Cliente trouxe)</h3>
+                <button type="button" id="btn-add-item" class="btn btn-secondary btn-sm">+ Adicionar Peça</button>
+              </div>
+              <div id="items-container" class="items-list"></div>
+              <div class="items-summary" id="items-summary"></div>
+            </div>
+          </div>
+
+          <!-- COLUNA DIREITA -->
+          <div class="col-side">
+            <div class="form-section">
+              <h3>4. Foto / Imagem da Arte (Ctrl+V)</h3>
+              <div id="paste-zone" class="paste-zone" tabindex="0">
+                <div class="paste-icon">📋</div>
+                <strong>Cole a imagem aqui com Ctrl+V</strong>
+                <span>Pressione Ctrl+V em qualquer lugar desta janela, arraste uma foto ou escolha um arquivo</span>
+                <label class="btn btn-secondary btn-sm upload-btn">
+                  Escolher imagem
+                  <input type="file" id="image-file-input" accept="image/*" multiple hidden />
+                </label>
+              </div>
+              <div id="upload-status" class="upload-status hidden">Enviando imagem...</div>
+              <div id="images-preview" class="images-preview"></div>
+            </div>
+
+            <div class="form-section payment-box">
+              <h3>5. Pagamento</h3>
+              <div class="totals-breakdown">
+                <div><span>Serviço</span><strong id="sum-service">R$ 0,00</strong></div>
+                <div><span>Arte</span><strong id="sum-art">R$ 0,00</strong></div>
+                <div><span>Peças da loja</span><strong id="sum-items">R$ 0,00</strong></div>
+                <div class="discount-row">
+                  <label for="order-discount">Desconto (R$)</label>
+                  <input type="number" id="order-discount" step="0.01" min="0" value="0" />
+                </div>
+                <div class="total-row">
+                  <span>Total do Pedido</span>
+                  <strong id="sum-total">R$ 0,00</strong>
+                </div>
+              </div>
+
+              <div class="field" style="margin-top: 10px;">
+                <label>Situação do pagamento</label>
+                <div class="payment-options">
+                  <label class="radio-card">
+                    <input type="radio" name="paymentStatus" value="Já pagou" />
+                    <span>Já pagou</span>
+                  </label>
+                  <label class="radio-card">
+                    <input type="radio" name="paymentStatus" value="Pagou metade" />
+                    <span>Pagou metade</span>
+                  </label>
+                  <label class="radio-card">
+                    <input type="radio" name="paymentStatus" value="Vai pagar na entrega" checked />
+                    <span>Vai pagar na entrega</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="grid-2" style="margin-top: 8px;">
+                <div class="field">
+                  <label for="paid-amount">Valor já pago (R$)</label>
+                  <input type="number" id="paid-amount" step="0.01" min="0" value="0" readonly />
+                </div>
+                <div class="field">
+                  <label>Falta pagar</label>
+                  <div class="remaining-box" id="remaining-amount">R$ 0,00</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-order">Cancelar</button>
+          <div class="footer-right">
+            <button type="submit" class="btn btn-secondary" data-action="save-print">Salvar e Imprimir OS</button>
+            <button type="submit" class="btn btn-primary" data-action="save">Salvar Ordem</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE ZOOM DE IMAGEM -->
+  <div id="lightbox-modal" class="modal-backdrop hidden no-print">
+    <div class="lightbox-content">
+      <button type="button" id="lightbox-close" class="icon-btn lightbox-close">&times;</button>
+      <img id="lightbox-img" src="" alt="Prévia da arte" />
+    </div>
+  </div>
+
+  <!-- ÁREA EXCLUSIVA PARA IMPRESSÃO -->
+  <div id="print-area" class="print-only"></div>
+
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

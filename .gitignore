@@ -1,0 +1,21 @@
+# Dados locais e uploads de imagens (clientes, telefones, pedidos)
+data/
+
+# Chaves do Firebase e variáveis de ambiente
+public/firebase-config.js
+.env
+.env.*
+
+# Chaves privadas Admin SDK / Service Account (NUNCA subir)
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+
+# Cache e logs do Firebase CLI / Node
+.firebase/
+node_modules/
+*.log
+firebase-debug.log*
+firestore-debug.log*
+.DS_Store
+Thumbs.db

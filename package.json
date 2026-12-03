@@ -1,0 +1,10 @@
+{
+  "name": "sistema-vendas-mvp",
+  "version": "1.0.0",
+  "description": "MVP de Controle de Ordens de Serviço (Bordado e Estampa), Estoque e Balanço Mensal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/api.test.js"
+  }
+}
